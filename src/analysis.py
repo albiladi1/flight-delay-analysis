@@ -1,80 +1,82 @@
+"""Flight delay analysis utilities."""
+from pathlib import Path
 import pandas as pd
-import numpy as np
-delay_cols= ["ARRIVAL_DELAY",
-    "DEPARTURE_DELAY",
-    "AIR_SYSTEM_DELAY",
-    "SECURITY_DELAY",
-    "AIRLINE_DELAY",
-    "LATE_AIRCRAFT_DELAY",
-    "WEATHER_DELAY",]
-needed_cols= ["AIRLINE",
-    "ORIGIN_AIRPORT",
-    "DESTINATION_AIRPORT",
-    "SCHEDULED_DEPARTURE",
-    "ARRIVAL_DELAY",
-    "DEPARTURE_DELAY",
-    "CANCELLED",
-    "DIVERTED",]
-def load_data (csv_path: str, nrows: int| None= None)-> pd.DataFrame:
-    df= pd.read_csv(csv_path, low_memory=False , nrows= nrows)
 
-    missing= [c for c  in needed_cols if c not in df.columns]
+REQUIRED={"AIRLINE","ORIGIN_AIRPORT","DESTINATION_AIRPORT","SCHEDULED_DEPARTURE","DEPARTURE_DELAY","ARRIVAL_DELAY","CANCELLED","DIVERTED"}
+CAUSES=["AIR_SYSTEM_DELAY","SECURITY_DELAY","AIRLINE_DELAY","LATE_AIRCRAFT_DELAY","WEATHER_DELAY"]
+
+def load_data(csv_path,nrows=None):
+    path=Path(csv_path)
+    if not path.is_file():
+        raise FileNotFoundError(f"Dataset not found: {path}. Save the Kaggle flight CSV as flights.csv.")
+    df=pd.read_csv(path,low_memory=False,nrows=nrows)
+    missing=sorted(REQUIRED-set(df.columns))
     if missing:
-        raise ValueError(f"Missing required columns: {missing}")
-    
-    for c in ["CANCELLED", "DIVERTED"]:
-        if c in df.columns:
-            df[c] = pd.to_numeric(df[c], errors="coerce").fillna(0).astype(int)
-
+        raise ValueError("Missing required columns: "+", ".join(missing))
+    for col in ["CANCELLED","DIVERTED","SCHEDULED_DEPARTURE","DEPARTURE_DELAY","ARRIVAL_DELAY"]+CAUSES:
+        if col in df.columns:
+            df[col]=pd.to_numeric(df[col],errors="coerce")
+    df["CANCELLED"]=df["CANCELLED"].fillna(0).astype(int)
+    df["DIVERTED"]=df["DIVERTED"].fillna(0).astype(int)
     df["IS_CANCELLED"]=df["CANCELLED"].eq(1)
-    df["IS_DIVERTED"]= df["DIVERTED"].eq(1)
-    df= df.loc[~df["IS_CANCELLED"]].copy()
-    df = df.loc[~df["IS_DIVERTED"]].copy()
+    df["IS_DIVERTED"]=df["DIVERTED"].eq(1)
+    df["IS_OPERATED"]=~(df["IS_CANCELLED"]|df["IS_DIVERTED"])
+    df["IS_DELAYED_DEP"]=df["DEPARTURE_DELAY"].gt(0)
+    df["IS_DELAYED_ARR"]=df["ARRIVAL_DELAY"].gt(0)
+    hhmm=df["SCHEDULED_DEPARTURE"]
+    valid=hhmm.ge(0)&hhmm.le(2359)&(hhmm%100).between(0,59)
+    hour=(hhmm//100).where(valid)
+    df["SCHEDULED_DEPARTURE_HOUR"]=hour.where(hour.between(0,23))
+    if {"YEAR","MONTH","DAY"}.issubset(df.columns):
+        parts=df[["YEAR","MONTH","DAY"]].apply(pd.to_numeric,errors="coerce")
+        df["FLIGHT_DATE"]=pd.to_datetime(dict(year=parts["YEAR"],month=parts["MONTH"],day=parts["DAY"]),errors="coerce")
+    df["DELAY_RECOVERY"]=df["ARRIVAL_DELAY"]-df["DEPARTURE_DELAY"]
+    return df
 
-    df= df.dropna(
-        subset= ["AIRLINE",
-            "ORIGIN_AIRPORT",
-            "DESTINATION_AIRPORT",
-            "SCHEDULED_DEPARTURE",
-            "ARRIVAL_DELAY",
-            "DEPARTURE_DELAY",
-            ]
-    )
+def operated_flights(df):
+    mask=df["IS_OPERATED"]&df["DEPARTURE_DELAY"].notna()&df["ARRIVAL_DELAY"].notna()
+    return df.loc[mask].copy()
 
-    df["SCHEDULED_DEPARTURE"]= pd.to_numeric(df["SCHEDULED_DEPARTURE"], errors="coerce")
-    df = df.dropna(subset=["SCHEDULED_DEPARTURE"])
-    df["SCHEDULED_DEPARTURE"]= df["SCHEDULED_DEPARTURE"].astype(int)
-    df["IS_DELAYED_ARR"] = df["ARRIVAL_DELAY"] > 0
-    df["IS_DELAYED_DEP"] = df["DEPARTURE_DELAY"] > 0
-    df_recovery = df[df["DEPARTURE_DELAY"] > 0].copy()
-
-    df_recovery["DELAY_RECOVERY"] = (
-    df_recovery["ARRIVAL_DELAY"] - df_recovery["DEPARTURE_DELAY"] 
-    )
-    return df, df_recovery
-def quick_kpis(df:pd.DataFrame)-> dict:
-    kpis={
-        "rows": len(df),
-         "avg_arrival_delay" : float(df[ "ARRIVAL_DELAY"].mean()),
-         "avg_departure_delay": float(df["DEPARTURE_DELAY"].mean()),
-         "pct_arrival_delayed": float(df["IS_DELAYED_ARR"].mean() * 100),
-        "pct_departure_delayed": float(df["IS_DELAYED_DEP"].mean() * 100),
-        "corr_arr_dep": float(df["ARRIVAL_DELAY"].corr(df["DEPARTURE_DELAY"])),
+def quick_kpis(df):
+    op=operated_flights(df)
+    total=len(df)
+    cancelled=int(df["IS_CANCELLED"].sum())
+    diverted=int(df["IS_DIVERTED"].sum())
+    return {
+        "total_flights":total,"operated_flights":len(op),
+        "cancelled_flights":cancelled,"diverted_flights":diverted,
+        "cancellation_rate":cancelled/total*100 if total else 0.0,
+        "diversion_rate":diverted/total*100 if total else 0.0,
+        "avg_arrival_delay":float(op["ARRIVAL_DELAY"].mean()) if len(op) else 0.0,
+        "avg_departure_delay":float(op["DEPARTURE_DELAY"].mean()) if len(op) else 0.0,
+        "arrival_delay_rate":float(op["IS_DELAYED_ARR"].mean()*100) if len(op) else 0.0,
+        "departure_delay_rate":float(op["IS_DELAYED_DEP"].mean()*100) if len(op) else 0.0,
+        "delay_correlation":float(op["DEPARTURE_DELAY"].corr(op["ARRIVAL_DELAY"])) if len(op)>1 else float("nan"),
     }
-    return kpis
 
-if __name__== "__main__": 
-    df, df_recovery = load_data("flights.csv", nrows=30000)
-    kpis= quick_kpis(df)
-    print("Rows", kpis["rows"])
-    print("Avg arrival delay:", kpis["avg_arrival_delay"])
-    print("avg departure delay:", kpis["avg_departure_delay"])
-    print("avg arrival delayed %", kpis["pct_arrival_delayed"])
-    print("avg departure delayed %", kpis["pct_departure_delayed"])
-    print("Corr(arrival vs departure):", kpis["corr_arr_dep"])
+def airline_performance(df):
+    op=operated_flights(df)
+    if op.empty: return pd.DataFrame()
+    result=op.groupby("AIRLINE").agg(
+        flights=("AIRLINE","size"),avg_arrival_delay=("ARRIVAL_DELAY","mean"),
+        avg_departure_delay=("DEPARTURE_DELAY","mean"),
+        arrival_delay_rate=("IS_DELAYED_ARR","mean"),
+        departure_delay_rate=("IS_DELAYED_DEP","mean"),
+        avg_delay_recovery=("DELAY_RECOVERY","mean")).reset_index()
+    result["arrival_delay_rate"]*=100
+    result["departure_delay_rate"]*=100
+    return result.sort_values("avg_arrival_delay").reset_index(drop=True)
 
-    print("\n Top 10 airlines by best DELAY_RECOVERY (most negative= best recovery):")
-    print(df_recovery.groupby("AIRLINE")["DELAY_RECOVERY"].mean().sort_values().head(10))
+def delay_cause_summary(df):
+    cols=[c for c in CAUSES if c in df.columns]
+    if not cols: return pd.DataFrame(columns=["cause","delay_minutes"])
+    totals=df[cols].fillna(0).clip(lower=0).sum().sort_values(ascending=False)
+    labels={"AIR_SYSTEM_DELAY":"Air system","SECURITY_DELAY":"Security","AIRLINE_DELAY":"Airline","LATE_AIRCRAFT_DELAY":"Late aircraft","WEATHER_DELAY":"Weather"}
+    return pd.DataFrame({"cause":[labels.get(c,c) for c in totals.index],"delay_minutes":totals.values})
 
-    
-
+def hourly_performance(df):
+    op=operated_flights(df).dropna(subset=["SCHEDULED_DEPARTURE_HOUR"])
+    if op.empty: return pd.DataFrame()
+    return op.groupby("SCHEDULED_DEPARTURE_HOUR").agg(
+        flights=("AIRLINE","size"),avg_departure_delay=("DEPARTURE_DELAY","mean"),
+        avg_arrival_delay=("ARRIVAL_DELAY","mean")).reset_index()
