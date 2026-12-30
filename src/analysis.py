@@ -80,3 +80,47 @@ def hourly_performance(df):
     return op.groupby("SCHEDULED_DEPARTURE_HOUR").agg(
         flights=("AIRLINE","size"),avg_departure_delay=("DEPARTURE_DELAY","mean"),
         avg_arrival_delay=("ARRIVAL_DELAY","mean")).reset_index()
+
+
+def main():
+    """Print a concise report when the module is run as a script."""
+    import argparse
+    parser = argparse.ArgumentParser(description="Summarise the 2015 flight delay dataset.")
+    parser.add_argument("--data", default="flights.csv", help="Path to the flight CSV file.")
+    parser.add_argument("--rows", type=int, default=None, help="Optional row limit for quick exploration.")
+    args = parser.parse_args()
+    data = load_data(args.data, nrows=args.rows)
+    kpis = quick_kpis(data)
+    print("\nFLIGHT DELAY ANALYSIS")
+    print("=" * 28)
+    for label, key, suffix in [
+        ("Total records", "total_flights", ""),
+        ("Operated flights", "operated_flights", ""),
+        ("Cancelled flights", "cancelled_flights", ""),
+        ("Diverted flights", "diverted_flights", ""),
+        ("Cancellation rate", "cancellation_rate", "%"),
+        ("Diversion rate", "diversion_rate", "%"),
+        ("Average arrival delay", "avg_arrival_delay", " min"),
+        ("Average departure delay", "avg_departure_delay", " min"),
+        ("Arrival delay rate", "arrival_delay_rate", "%"),
+        ("Departure delay rate", "departure_delay_rate", "%"),
+        ("Departure/arrival correlation", "delay_correlation", ""),
+    ]:
+        value = kpis[key]
+        shown = f"{value:,.2f}" if isinstance(value, float) else f"{value:,}"
+        print(f"{label:<32} {shown}{suffix}")
+    print("\nAIRLINE PERFORMANCE (lowest average arrival delay first)")
+    summary = airline_performance(data)
+    if summary.empty:
+        print("No operated flights with valid delay values.")
+    else:
+        print(summary.to_string(index=False, formatters={
+            "avg_arrival_delay": "{:.2f}".format,
+            "avg_departure_delay": "{:.2f}".format,
+            "arrival_delay_rate": "{:.1f}%".format,
+            "departure_delay_rate": "{:.1f}%".format,
+            "avg_delay_recovery": "{:.2f}".format,
+        }))
+
+if __name__ == "__main__":
+    main()
