@@ -38,3 +38,10 @@ def test_airline_performance_excludes_cancelled_flights(tmp_path):
 def test_missing_dataset_raises_helpful_error(tmp_path):
     with pytest.raises(FileNotFoundError):
         load_data(tmp_path/"missing.csv")
+
+
+def test_delay_recovery_only_includes_late_departures(tmp_path):
+    df=load_data(sample_csv(tmp_path))
+    assert df.loc[0,"DELAY_RECOVERY"]==-5
+    assert pd.isna(df.loc[1,"DELAY_RECOVERY"])
+    assert df.loc[2,"DELAY_RECOVERY"]==-10
