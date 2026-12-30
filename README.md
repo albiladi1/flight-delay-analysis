@@ -60,7 +60,7 @@ Install packages:
 | Departure delay rate | Operated flights departing more than 0 minutes late / operated flights |
 | Cancellation rate | Cancelled flights / all loaded records |
 | Diversion rate | Diverted flights / all loaded records |
-| Delay recovery | Arrival delay minus departure delay; negative values indicate time recovered |
+| Delay recovery | Arrival delay minus departure delay, for late departures only; negative values indicate time recovered |
 
 Cancelled and diverted flights are excluded from delay averages and airline performance calculations. Cancellation and diversion rates use all loaded records.
 
