@@ -1,89 +1,81 @@
 # Flight Delay Analysis
 
-This project analyzes commercial flight delay data to better understand airline performance and delay patterns.
+An end-to-end Python data analytics portfolio project exploring airline performance, flight delays, cancellations, and delay recovery using the 2015 U.S. flight dataset.
 
-The goal of this project is to transform raw flight records into meaningful insights using data cleaning, KPI engineering, and data visualization.
-
----
-
-## Features
-
-- Data cleaning and preprocessing
-- Calculation of key performance indicators (KPIs)
-- Delay recovery analysis
-- Airline performance comparison
-- Interactive dashboard built with Streamlit
-
----
-
-## Key Metrics
-
-The analysis calculates several important metrics including:
-
-- Average arrival delay
-- Average departure delay
-- Percentage of delayed flights
-- Correlation between departure and arrival delays
-
-A custom metric called **Delay Recovery** is used to measure how effectively airlines recover time during flights.
-
-Delay Recovery is defined as:
-
-Negative values indicate successful delay recovery.
-
----
+## Business questions
+- How frequently are flights delayed, cancelled, or diverted?
+- Which airlines have lower average arrival delays?
+- How strongly are departure delays associated with arrival delays?
+- How much delay do flights recover between departure and arrival?
+- How do delays vary by scheduled departure hour?
+- What are the main reported delay causes?
 
 ## Dataset
-
-The dataset used in this project is the **2015 Flight Delays and Cancellations** dataset from Kaggle.
-
-Dataset source:
+Download the **2015 Flight Delays and Cancellations** dataset from Kaggle:
 https://www.kaggle.com/datasets/usdot/flight-delays
 
-Due to GitHub file size limitations, the dataset is not included in this repository.
+The large CSV is intentionally excluded from Git. Place the main flight records CSV in the repository root and name it **flights.csv**.
 
-After downloading the dataset, place the CSV file in the project directory before running the analysis.
-## Technologies Used
+## Installation
+Python 3.10+ is recommended.
 
-- Python
-- Pandas
-- NumPy
-- Streamlit
+    git clone https://github.com/albiladi1/flight-delay-analysis.git
+    cd flight-delay-analysis
+    python -m venv .venv
 
----
+Activate the environment:
+- Windows PowerShell: .venv\Scripts\Activate.ps1
+- macOS/Linux: source .venv/bin/activate
 
-## Project Structure
-flight-delay-analysis/
-|
-├── src/
-│ └── analysis.py
-│
-├── README.md
-└── .gitignore
+Install packages:
 
----
+    python -m pip install -r requirements.txt
 
-## How to Run
+## Run the analysis
 
-1. Clone the repository
-git clone https://github.com/albiladi1/flight-delay-analysis.git
+    python src/analysis.py
 
-2. Install required libraries
-pip install pandas numpy streamlit
+## Launch the dashboard
 
-3. Run the analysis script
-python src/analysis.py
+    streamlit run src/app.py
 
----
+## Run automated tests
 
-## Project Goal
+    pytest
 
-This project demonstrates practical data analysis skills including:
+## Dashboard features
+- KPI cards for flight volume, cancellation and diversion rates, and delay metrics.
+- Filters for airline, origin airport, and month.
+- Airline arrival-delay comparison.
+- Departure/arrival delay relationship and correlation.
+- Delay recovery comparison by airline.
+- Reported delay-cause totals.
+- Delay patterns by scheduled departure hour.
+- Filtered records table and CSV export.
 
-- Data preprocessing
-- Feature engineering
-- KPI design
-- Exploratory data analysis
-- Building analytical dashboards
+## Metric definitions
+| Metric | Definition |
+|---|---|
+| Arrival delay rate | Operated flights arriving more than 0 minutes late / operated flights |
+| Departure delay rate | Operated flights departing more than 0 minutes late / operated flights |
+| Cancellation rate | Cancelled flights / all loaded records |
+| Diversion rate | Diverted flights / all loaded records |
+| Delay recovery | Arrival delay minus departure delay; negative values indicate time recovered |
 
-The objective is to transform raw aviation data into actionable performance insights.
+Cancelled and diverted flights are excluded from delay averages and airline performance calculations. Cancellation and diversion rates use all loaded records.
+
+## Repository structure
+
+- src/analysis.py — data loading, validation, feature engineering, and KPI summaries.
+- src/app.py — interactive Streamlit dashboard.
+- tests/test_analysis.py — automated tests.
+- requirements.txt — dependencies.
+
+## Technology
+Python, Pandas, NumPy, Streamlit, and Pytest.
+
+## Limitations
+This is historical descriptive analysis, not a predictive model. Reported delay-cause fields may be incomplete and should not be treated as a complete causal explanation. Delay recovery is descriptive and does not establish intent or operational causality.
+
+## Author
+**Albaraa Albiladi** · https://github.com/albiladi1
