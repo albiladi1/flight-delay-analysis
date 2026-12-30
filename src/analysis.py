@@ -30,7 +30,9 @@ def load_data(csv_path,nrows=None):
     if {"YEAR","MONTH","DAY"}.issubset(df.columns):
         parts=df[["YEAR","MONTH","DAY"]].apply(pd.to_numeric,errors="coerce")
         df["FLIGHT_DATE"]=pd.to_datetime(dict(year=parts["YEAR"],month=parts["MONTH"],day=parts["DAY"]),errors="coerce")
-    df["DELAY_RECOVERY"]=df["ARRIVAL_DELAY"]-df["DEPARTURE_DELAY"]
+    # Compare arrival vs departure delay only for flights that departed late.
+    # Negative values mean the flight recovered time before arrival.
+    df["DELAY_RECOVERY"]=(df["ARRIVAL_DELAY"]-df["DEPARTURE_DELAY"]).where(df["DEPARTURE_DELAY"]>0)
     return df
 
 def operated_flights(df):
